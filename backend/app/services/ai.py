@@ -27,7 +27,8 @@ RULES:
 3. Respect the per-person budget and the group's dietary needs as hard constraints: skip candidates that break them.
 4. Reply with ONLY a JSON object, no prose, in this exact shape:
    {"stops": [{"kind": "dinner", "venue_id": "den-01", "reason": "One short natural sentence explaining why this fits the group."}]}
-5. 'kind' must be one of: dinner, cocktail bars, casual drinks, live music, dancing, comedy shows, concerts, games & arcade bars, bowling, escape rooms, outdoor activities, dessert or coffee, something unexpected."""
+5. 'kind' must be one of: dinner, cocktail bars, casual drinks, live music, dancing, comedy shows, concerts, games & arcade bars, bowling, escape rooms, outdoor activities, dessert or coffee, something unexpected.
+6. When individual group members are included with their own diets, budgets, or tastes, balance the whole group: prefer stops that fit the most members; treat every listed dietary need (for food stops) and everyone's budget as hard constraints. In the reason, say whose needs the stop answers (e.g. 'Vegan-friendly and within budget for everyone.')."""
 
 
 def _client() -> AsyncOpenAI:
@@ -72,6 +73,17 @@ async def propose_itinerary(request: dict, candidates: list[dict]) -> tuple[dict
         },
         "candidate_venues": candidates,
     }
+
+    group_members = request.get("group") or []
+    if group_members:
+        user_payload["group_members"] = [
+            {
+                "name": m["name"],
+                "restrictions": m.get("restrictions") or [],
+                "budget_per_person": m.get("budget"),
+            }
+            for m in group_members
+        ]
 
     messages = [
         {"role": "system", "content": _SYSTEM},

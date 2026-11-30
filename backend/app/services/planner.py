@@ -28,6 +28,7 @@ from app.schemas import (
 )
 from app.services import ai, catalog, routes
 from app.services.demo_data import CATEGORY_TAGS
+from app.services.group import merge_group
 
 # Per-stop duration estimates (minutes) — planning assumptions, labeled as such.
 KIND_DURATION_MIN = {
@@ -282,7 +283,8 @@ async def schedule_with_budget(request, picks, pools, protected_ids=None):
 
 
 async def generate(request: PlanRequest) -> Itinerary:
-    pools = await _retrieve_candidates(request)
+    merged = merge_group(request)
+    pools = await _retrieve_candidates(merged)
 
     if not pools:
         return Itinerary(
@@ -291,7 +293,7 @@ async def generate(request: PlanRequest) -> Itinerary:
             city=request.city,
             date=request.date,
             stops=[],
-            budget=_budget(request, [], request.transport),
+            budget=_budget(merged, [], merged.transport),
             demo=settings.demo_mode,
             demo_note="No venues found for these preferences — try another city, category, or a higher budget.",
             edits=[],
@@ -300,20 +302,29 @@ async def generate(request: PlanRequest) -> Itinerary:
     ai_note = ""
     picks: list[dict] | None = None
     if settings.openai_api_key:
-        proposal, ai_error = await ai.propose_itinerary(request.model_dump(), _candidate_dicts(list(pools.values())))
+        proposal, ai_error = await ai.propose_itinerary(merged.model_dump(), _candidate_dicts(list(pools.values())))
         picks = proposal.get("stops") if proposal else None
         if picks is None:
             ai_note = (
                 "AI selection unavailable (" + ai_error + ") — showing the top-rated options instead."
             )
     if picks is None:
-        picks = _deterministic_fallback(request, pools)
+        picks = _deterministic_fallback(merged, pools)
 
-    clean = _validate_picks(picks, request, pools)
+    clean = _validate_picks(picks, merged, pools)
     if not clean:
-        clean = _deterministic_fallback(request, pools)
+        clean = _deterministic_fallback(merged, pools)
 
-    stops, notes, budget = await schedule_with_budget(request, clean, pools)
+    stops, notes, budget = await schedule_with_budget(merged, clean, pools)
+
+    compromise_note = ""
+    if request.group:
+        diets = ", ".join(merged.restrictions) or "none"
+        compromise_note = (
+            f"Compromise plan across {len(request.group)} member"
+            f"{'s' if len(request.group) != 1 else ''}: budget ${merged.budget}/person "
+            f"(lowest of the group), dietary needs: {diets}."
+        )
 
     return Itinerary(
         request=request,
@@ -329,5 +340,5 @@ async def generate(request: PlanRequest) -> Itinerary:
             if settings.demo_mode
             else "Live Google Places results."
         ),
-        edits=notes + ([ai_note] if ai_note else []),
+        edits=notes + ([ai_note] if ai_note else []) + ([compromise_note] if compromise_note else []),
     )
