@@ -9,6 +9,18 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 
+class MemberPreference(BaseModel):
+    """One group member's preferences for the compromise planner.
+
+    The host's request stays the baseline of the night; each member may add
+    dietary needs and a personal per-person budget. Folding happens in
+    `group.merge_group` — deterministically, never by the AI.
+    """
+    name: str = Field(min_length=1, max_length=40)
+    restrictions: list[str] = []
+    budget: int | None = Field(default=None, ge=5, le=1000)  # own per-person cap; None = no opinion
+
+
 class PlanRequest(BaseModel):
     """What the user tells us about their night (submitted by the form)."""
     city: str = Field(min_length=1, max_length=80)
@@ -24,6 +36,7 @@ class PlanRequest(BaseModel):
     transport: str = "Walking"
     distance: str = "Moderate travel between stops is okay"
     notes: str = ""
+    group: list[MemberPreference] = Field(default_factory=list)  # members' preferences; [] = single-person flow unchanged
 
 
 class Venue(BaseModel):
