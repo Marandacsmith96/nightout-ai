@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, Chip, Field, Stepper, BudgetSlider } from "./kit.jsx";
+import GroupMembers from "./GroupMembers.jsx";
 import {
   ACTIVITIES, ATMOSPHERES, BUDGET_PRESETS, DISTANCE_PREFS,
   FOOD_RESTRICTIONS, TRANSPORT, formatTime, randomSurprisePlan, toLocalDateStr,
@@ -11,6 +12,7 @@ const EMPTY = {
   restrictions: [], otherRestriction: "", activities: ["Dinner"],
   atmosphere: "Casual & relaxed", transport: "Walking",
   distance: "Moderate travel between stops is okay", notes: "",
+  members: [],
 };
 
 export default function PlannerForm({ onPlanChange, onGenerate, initialPlan }) {
@@ -50,6 +52,7 @@ export default function PlannerForm({ onPlanChange, onGenerate, initialPlan }) {
       e.endTime = "End time is before the start — if the night ends after midnight, use a time up to 3:00 AM.";
     if (p.activities.length === 0) e.activities = "Pick at least one activity.";
     if (otherActive && !p.otherRestriction.trim()) e.otherRestriction = "Type your restriction, or uncheck \u201COther\u201D.";
+    if ((p.members || []).some((m) => !m.name.trim())) e.group = "Every friend needs a name (or remove them).";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -59,7 +62,23 @@ export default function PlannerForm({ onPlanChange, onGenerate, initialPlan }) {
     if (!validate()) return;
     const { otherRestriction, ...rest } = p;
     const restrictions = [...restrictionValues, ...(otherActive ? [otherRestriction.trim()] : [])];
-    onGenerate({ ...rest, restrictions });
+    // Each friend's row is normalized the same way as the host form:
+    // "Other (type below)" becomes its custom text, a blank budget means "no
+    // opinion" (null), and must-do keeps the display label for the backend.
+    const members = (p.members ?? []).map((m) => {
+      const known = (m.restrictions || []).filter((r) => r !== "Other (type below)");
+      const custom =
+        (m.restrictions || []).includes("Other (type below)") && m.otherRestriction?.trim()
+          ? [m.otherRestriction.trim()]
+          : [];
+      return {
+        name: m.name.trim(),
+        restrictions: [...known, ...custom],
+        budget: m.budget ? Math.max(5, Number(m.budget) || 0) : null,
+        mustDo: m.mustDo || "",
+      };
+    });
+    onGenerate({ ...rest, restrictions, members });
   }
 
   const today = toLocalDateStr(new Date());
@@ -160,6 +179,11 @@ export default function PlannerForm({ onPlanChange, onGenerate, initialPlan }) {
           <textarea className="textarea" placeholder={'e.g. "Six of us, casual Friday night in Denver, one vegetarian, dinner and a fun activity, no clubs, under $60 each, keep it close together."'}
             value={p.notes} onChange={(e) => set({ notes: e.target.value })} />
         </Field>
+      </div>
+
+      <div className="group-block">
+        <GroupMembers members={p.members} onChange={(members) => set({ members })} />
+        {errors.group ? <p className="group-error">{errors.group}</p> : null}
       </div>
 
       <div style={{ marginTop: 26 }}>

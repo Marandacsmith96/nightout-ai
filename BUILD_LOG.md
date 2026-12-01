@@ -469,3 +469,37 @@ replies — size it against the *real* prompt (candidate payloads grow), and
 watch `finish_reason` for `"length"` as a canary.
 
 ---
+
+## Phase 9 — Group Preferences (Compromise Planner) ✅
+
+The proposal's "possible group preference feature" is now real: the host can
+add each friend's own diet, personal budget, and a must-do activity on the
+same form; the app builds one night that fits the most people.
+
+**How it works (deterministic merge, never AI):**
+- `PlanRequest.group` carries `MemberPreference`s (name required; everything
+  else optional — a blank field means "no opinion").
+- `backend/app/services/group.py` folds them in: dietary needs = union (you
+  only need to care when a stop serves food), budget = **lowest** of every set
+  cap (nobody gets priced out), must-do = strict majority wins; a single
+  ≥2-vote plurality is added as a compromise; fully scattered picks add
+  nothing — and every decision is spelled out in the itinerary notes.
+- The AI receives each member's profile and is told to balance the whole
+  group, treat every diet/budget as hard constraints, weigh must-dos strongly,
+  and say whose needs each stop answers in the pick reason.
+- The stored `itinerary.request` is the ORIGINAL payload, so share links,
+  saved nights, and the form round-trip with members intact; the merged math
+  is what plans the night.
+- No members → `merge_group` is the identity; the single-person flow is
+  byte-for-byte unchanged.
+
+**Also fixed while here:** README test counts now reflect reality (92 backend
+/ 6 frontend).
+
+**Verified:** 20 group tests (schema, merge, majority/plurality/scattered,
+planner notes, AI payload) + 2 frontend tests; full suites green offline;
+E2E click-through-able via an API call — 5 members, 3 wanting bowling =>
+"Majority must-do added: bowling (3 of 5)", Katie's $30 cap governs the
+budget guard, and the notes explain each trimmed stop.
+
+---

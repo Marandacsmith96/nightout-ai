@@ -41,6 +41,7 @@ demo mode that runs with zero API keys).
 | **AI itinerary** | A timed, ordered plan of *real* venues with arrival/departure times, walking/driving minutes between stops, an AI-written reason for every pick |
 | **Budget guard** | Known cost estimates, including rideshare, stay within your cap. Stops with unknown costs or unaffordable estimates are removed with an explanation; actual prices, taxes, tips and fees may differ. |
 | **Edit by chat** | "Make dinner cheaper" → only dinner changes. "We finish by 10 PM" → same venues, new schedule. "Two vegetarians joined" → venues re-picked around diets |
+| **Group compromise** | Add each friend's own diet, personal budget, and a must-do activity — the planner deterministically merges them (lowest budget wins, all diets respected, majority must-do added) and the AI builds one night that fits the most people, explaining whose needs each stop answers |
 | **Stop controls** | 🔁 Swap this stop, 🔒 Lock it so it survives regeneration, 🎲 Regenerate |
 | **Map** | "Your night at a glance" mini-map on real coordinates + one-click Google Maps route with all stops |
 | **Save & share** | Save to the browser, reload later; copy a formatted plan for the group chat; share a link that restores the whole plan |
@@ -127,7 +128,7 @@ the app runs in demo mode (the banner says so).
 ```bash
 cd backend
 pip install -r requirements-dev.txt
-python -m pytest -q          # 72 tests, offline (AI stubbed in tests)
+python -m pytest -q          # 92 tests, offline (AI stubbed in tests)
 ```
 
 Frontend regression tests exercise the actual form, Surprise Me, sequential
@@ -203,7 +204,7 @@ workflow: see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 - Everyone needs their own `backend/.env` (copy `.env.example`, fill your own
   keys) — real keys are never committed.
-- Before pushing: `pytest` (72 tests), frontend `npm test` (4 tests), and `npm run build` must be green.
+- Before pushing: `pytest` (92 tests), frontend `npm test` (6 tests), and `npm run build` must be green.
 
 ## 📁 Project layout
 
@@ -221,9 +222,10 @@ final-project/
 │   │       ├── demo_data.py   # sample venues, labeled
 │   │       ├── ai.py          # the only LLM calls (strict JSON contracts)
 │   │       ├── planner.py     # generate: picks → schedule → budget
+│   │       ├── group.py      # group preferences: deterministic compromise merge
 │   │       ├── editor.py      # apply conversational edits deterministically
 │   │       └── media.py       # Phase 7: FLUX poster + Chatterbox voice-over
-│   └── tests/                 # 72 tests (health, venues, travel, planner,
+│   └── tests/                 # 92 tests (health, venues, travel, planner,
 │                              #   editor, schemas, invariants)
 ├── frontend/
 │   ├── src/

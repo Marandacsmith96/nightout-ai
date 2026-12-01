@@ -19,11 +19,29 @@ export function toApiPlan(p) {
     transport: p.transport,
     distance: p.distance,
     notes: p.notes ?? "",
+    group: (p.members ?? []).map((m) => ({
+      name: m.name,
+      restrictions: m.restrictions ?? [],
+      budget: m.budget ? Number(m.budget) : null,
+      must_do: m.mustDo ?? "",
+    })),
   };
 }
 
 export function fromApiPlan(p) {
   if (!p) return null;
-  const { group_size, start_time, end_time, ...rest } = p;
-  return { ...rest, groupSize: group_size, startTime: start_time, endTime: end_time };
+  const { group_size, start_time, end_time, group, ...rest } = p;
+  return {
+    ...rest,
+    groupSize: group_size,
+    startTime: start_time,
+    endTime: end_time,
+    members: (group ?? []).map((g) => ({
+      name: g.name,
+      restrictions: g.restrictions ?? [],
+      otherRestriction: "",
+      budget: g.budget ?? "",
+      mustDo: g.must_do ?? "",
+    })),
+  };
 }
