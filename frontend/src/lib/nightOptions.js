@@ -66,6 +66,7 @@ export function summarizeNight(p) {
     ["Getting around", p.transport || "—"],
   ];
   if (p.restrictions?.length) rows.push(["Food", p.restrictions.join(", ")]);
+  if (p.members?.length) rows.push(["Friends", `${p.members.length} ${p.members.length === 1 ? "friend" : "friends"} added`]);
   return rows;
 }
 

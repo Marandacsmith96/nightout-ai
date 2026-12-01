@@ -51,6 +51,11 @@ export default function ItineraryView({
               day: "numeric",
             })}{" "}
             · {itinerary.stops.length} stop{itinerary.stops.length === 1 ? "" : "s"}
+            {itinerary.request?.group?.length ? (
+              <span className="group-chip">
+                👥 Compromise for {itinerary.request.group.map((m) => m.name).join(", ")}
+              </span>
+            ) : null}
           </div>
         </div>
         <div className="itin-actions">

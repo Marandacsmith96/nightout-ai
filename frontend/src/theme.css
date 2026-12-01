@@ -341,3 +341,32 @@ input[type="range"]::-moz-range-thumb {
   .panel { padding: 20px 16px; }
   .btn-lg { width: 100%; }
 }
+
+/* Group preferences (compromise planner) */
+.group-block { margin-top: 22px; }
+.group-members { display: flex; flex-direction: column; gap: 14px; }
+.group-members-head { display: flex; flex-direction: column; gap: 2px; }
+.group-members-head strong { font-size: 15px; }
+.group-members-hint { color: var(--muted); font-size: 12.5px; }
+.member-row {
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--card, transparent);
+}
+.member-row-top { display: flex; align-items: flex-start; gap: 10px; }
+.member-row-top .field { flex: 1; }
+.member-row-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+.member-remove {
+  background: none; border: none; cursor: pointer;
+  color: var(--muted); font-size: 15px; padding: 6px 8px; border-radius: 8px;
+}
+.member-remove:hover { color: var(--danger, #e5484d); background: rgba(229, 72, 77, 0.1); }
+.group-add { margin-top: 4px; }
+.group-error { color: var(--danger, #e5484d); font-size: 12.5px; margin: 8px 0 0; }
+@media (max-width: 640px) {
+  .member-row-grid { grid-template-columns: 1fr; }
+}

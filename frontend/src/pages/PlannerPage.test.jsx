@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { JSDOM } from "jsdom";
 import PlannerPage from "./PlannerPage.jsx";
 import { api } from "../api/client.js";
@@ -89,5 +89,28 @@ describe("itinerary preferences", () => {
     fireEvent.click(screen.getByRole("button", { name: /regenerate/i }));
     await waitFor(() => expect(api.editNight).toHaveBeenCalled());
     expect(api.editNight.mock.calls[0][0].request.restrictions).toEqual(["No sesame"]);
+  });
+
+  it("submits group member preferences (diet, budget, must-do) with the plan", async () => {
+    const { container } = render(<PlannerPage />);
+    fireEvent.change(screen.getByPlaceholderText("e.g. Denver"), { target: { value: "Denver" } });
+    fireEvent.change(container.querySelector('input[type="date"]'), { target: { value: toLocalDateStr(new Date()) } });
+    fireEvent.click(screen.getByRole("button", { name: /add a friend/i }));
+    const row = screen.getByPlaceholderText("Name").closest(".member-row");
+    fireEvent.change(screen.getByPlaceholderText("Name"), { target: { value: "Sam" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Vegetarian" }));
+    fireEvent.change(within(row).getByPlaceholderText("No limit"), { target: { value: "45" } });
+    fireEvent.change(within(row).getByRole("combobox"), { target: { value: "Dancing" } });
+    fireEvent.click(screen.getByRole("button", { name: /Generate My Night Out/i }));
+    await screen.findByRole("button", { name: /regenerate/i });
+    const members = api.generateNight.mock.calls[0][0].members;
+    expect(members).toHaveLength(1);
+    expect(members[0]).toMatchObject({ name: "Sam", budget: 45, mustDo: "Dancing", restrictions: ["Vegetarian"] });
+  });
+
+  it("shows the compromise chip when the plan has group members", async () => {
+    restore({ ...plan, members: [{ name: "Sam", restrictions: [], budget: null, mustDo: "" }] });
+    await screen.findByRole("button", { name: /regenerate/i });
+    expect(screen.getByText(/compromise for sam/i)).toBeTruthy();
   });
 });
