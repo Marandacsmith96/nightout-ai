@@ -28,7 +28,7 @@ from app.schemas import (
 )
 from app.services import ai, catalog, routes
 from app.services.demo_data import CATEGORY_TAGS
-from app.services.group import merge_group
+from app.services.group import merge_group, resolve_must_dos
 
 # Per-stop duration estimates (minutes) — planning assumptions, labeled as such.
 KIND_DURATION_MIN = {
@@ -317,14 +317,16 @@ async def generate(request: PlanRequest) -> Itinerary:
 
     stops, notes, budget = await schedule_with_budget(merged, clean, pools)
 
-    compromise_note = ""
+    compromise_notes: list[str] = []
     if request.group:
         diets = ", ".join(merged.restrictions) or "none"
-        compromise_note = (
+        compromise_notes.append(
             f"Compromise plan across {len(request.group)} member"
             f"{'s' if len(request.group) != 1 else ''}: budget ${merged.budget}/person "
             f"(lowest of the group), dietary needs: {diets}."
         )
+        _, must_do_lines = resolve_must_dos(request.group)
+        compromise_notes.extend(must_do_lines)
 
     return Itinerary(
         request=request,
@@ -340,5 +342,5 @@ async def generate(request: PlanRequest) -> Itinerary:
             if settings.demo_mode
             else "Live Google Places results."
         ),
-        edits=notes + ([ai_note] if ai_note else []) + ([compromise_note] if compromise_note else []),
+        edits=notes + ([ai_note] if ai_note else []) + compromise_notes,
     )

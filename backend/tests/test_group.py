@@ -70,6 +70,66 @@ def test_plan_request_rejects_invalid_member():
         PlanRequest(**{**HOST, "group": [{"name": "", "budget": 500}]})
 
 
+# --- T2c: must-do activity — majority / plurality compromise / scattered ---
+
+def test_member_must_do_optional_and_normalized():
+    assert MemberPreference(name="Sam", must_do="Dancing").must_do == "dancing"
+    assert MemberPreference(name="Sam").must_do == ""
+    assert MemberPreference(name="Sam", must_do="  Bowling ").must_do == "bowling"
+    with pytest.raises(ValidationError):
+        MemberPreference(name="Sam", must_do="skydiving")
+
+
+def test_merge_majority_must_do_wins():
+    req = PlanRequest(**{**HOST, "group": [
+        {"name": "A", "must_do": "Dancing"},
+        {"name": "B", "must_do": "Dancing"},
+        {"name": "C", "must_do": "Dancing"},
+        {"name": "D", "must_do": "Bowling"},
+        {"name": "E", "must_do": "Bowling"},
+    ]})
+    merged = group.merge_group(req)
+    assert "dancing" in merged.activities
+    assert "bowling" not in merged.activities
+
+
+def test_merge_plurality_compromise_when_no_majority():
+    req = PlanRequest(**{**HOST, "group": [
+        {"name": "A", "must_do": "Dancing"},
+        {"name": "B", "must_do": "Dancing"},
+        {"name": "C", "must_do": "Bowling"},
+        {"name": "D", "must_do": "Escape rooms"},
+    ]})
+    merged = group.merge_group(req)
+    assert "dancing" in merged.activities
+
+
+def test_merge_scattered_must_dos_add_nothing():
+    req = PlanRequest(**{**HOST, "group": [
+        {"name": "A", "must_do": "Dancing"},
+        {"name": "B", "must_do": "Bowling"},
+        {"name": "C", "must_do": "Escape rooms"},
+        {"name": "D", "must_do": "Comedy shows"},
+        {"name": "E", "must_do": "Live music"},
+    ]})
+    merged = group.merge_group(req)
+    assert merged.activities == HOST["activities"]
+
+
+def test_resolve_must_dos_majority_and_scattered_notes():
+    majority = [MemberPreference(name=n, must_do=m) for n, m in
+                [("A", "Dancing"), ("B", "Dancing"), ("C", "Dancing"), ("D", "Bowling"), ("E", "Bowling")]]
+    added, notes = group.resolve_must_dos(majority)
+    assert added == ["dancing"]
+    assert any("Majority" in n and "dancing" in n for n in notes)
+
+    scattered = [MemberPreference(name=n, must_do=m) for n, m in
+                 [("A", "Dancing"), ("B", "Bowling"), ("C", "Escape rooms"), ("D", "Comedy shows"), ("E", "Live music")]]
+    added, notes = group.resolve_must_dos(scattered)
+    assert added == []
+    assert any("scattered" in n.lower() for n in notes)
+
+
 # --- T2: deterministic merge ---
 
 def test_merge_identity_without_members():
@@ -124,7 +184,7 @@ async def test_generate_with_group_keeps_original_request_and_notes_compromise()
     req = PlanRequest(**{
         **HOST,
         "budget": 40,
-        "group": [{"name": "Sam", "restrictions": ["Vegetarian"], "budget": 25}],
+        "group": [{"name": "Sam", "restrictions": ["Vegetarian"], "budget": 25, "must_do": "Bowling"}],
     })
     itin = await planner.generate(req)
     # returned request is the ORIGINAL (form round-trip), not the merged one
@@ -135,6 +195,7 @@ async def test_generate_with_group_keeps_original_request_and_notes_compromise()
     assert "Compromise plan" in notes
     assert "lowest of the group" in notes
     assert "$25/person" in notes
+    assert "bowling" in notes  # majority must-do (1 of 1) added and explained
     assert len(itin.stops) >= 1
 
 
@@ -174,8 +235,8 @@ async def test_ai_payload_includes_group_members(fake_ai_client):
     request = {
         **HOST,
         "group": [
-            {"name": "Sam", "restrictions": ["Vegetarian"], "budget": 45},
-            {"name": "Katie", "restrictions": [], "budget": None},
+            {"name": "Sam", "restrictions": ["Vegetarian"], "budget": 45, "must_do": "Dancing"},
+            {"name": "Katie", "restrictions": [], "budget": None, "must_do": ""},
         ],
     }
     await ai.propose_itinerary(request, [])
@@ -185,7 +246,9 @@ async def test_ai_payload_includes_group_members(fake_ai_client):
     assert members[0]["name"] == "Sam"
     assert members[0]["restrictions"] == ["Vegetarian"]
     assert members[0]["budget_per_person"] == 45
+    assert members[0]["must_do"] == "Dancing"
     assert members[1]["budget_per_person"] is None
+    assert members[1]["must_do"] == ""
 
 
 @pytest.mark.asyncio

@@ -6,19 +6,48 @@ through unchecked.
 """
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+# The 13 activity kinds the planner knows (mirrors frontend ACTIVITIES and
+# planner.KIND_DURATION_MIN keys; canonical for member must-do validation).
+KNOWN_ACTIVITIES: tuple[str, ...] = (
+    "dinner",
+    "cocktail bars",
+    "casual drinks",
+    "live music",
+    "dancing",
+    "comedy shows",
+    "concerts",
+    "games & arcade bars",
+    "bowling",
+    "escape rooms",
+    "outdoor activities",
+    "dessert or coffee",
+    "something unexpected",
+)
 
 
 class MemberPreference(BaseModel):
     """One group member's preferences for the compromise planner.
 
     The host's request stays the baseline of the night; each member may add
-    dietary needs and a personal per-person budget. Folding happens in
-    `group.merge_group` — deterministically, never by the AI.
+    dietary needs, a personal per-person budget, and one must-do activity.
+    Folding happens in `group.merge_group` — deterministically, never by the
+    AI. Every field is optional (blank = no opinion); name is the only
+    required identity field.
     """
     name: str = Field(min_length=1, max_length=40)
     restrictions: list[str] = []
     budget: int | None = Field(default=None, ge=5, le=1000)  # own per-person cap; None = no opinion
+    must_do: str = ""  # one preferred activity kind; "" = no opinion
+
+    @field_validator("must_do")
+    @classmethod
+    def _normalize_must_do(cls, v: str) -> str:
+        v = (v or "").strip().lower()
+        if v and v not in KNOWN_ACTIVITIES:
+            raise ValueError(f"must_do must be one of the known activities: {', '.join(KNOWN_ACTIVITIES)}")
+        return v
 
 
 class PlanRequest(BaseModel):
