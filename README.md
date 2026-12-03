@@ -137,7 +137,7 @@ edits, saving, and locks with a stubbed API:
 ```bash
 cd frontend
 npm ci
-npm test                     # 4 UI regression tests
+npm test                     # 6 UI regression tests
 npm run build
 ```
 
